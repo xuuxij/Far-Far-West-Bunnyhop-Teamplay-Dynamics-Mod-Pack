@@ -26,7 +26,8 @@ local CONFIG = {
     DEV_SIMULATE = false,    -- dev only: fake hits so the HUD can be checked at the menu
 }
 
-local SHOW_DAMAGES_FN = "/Game/Interfaces/BP_Pool_Damages.BP_Pool_Damages_C:F_ShowDamages"
+local SHOW_DAMAGES_ASSET = "/Game/Interfaces/3dProxies/BP_Pool_Damages.BP_Pool_Damages" -- moved here in CL 4785
+local SHOW_DAMAGES_FN = SHOW_DAMAGES_ASSET .. "_C:F_ShowDamages"
 -- history.csv and settings.txt sit next to this mod's Scripts folder, whatever the working directory is.
 local MOD_DIR = (debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*)[/\\]Scripts[/\\][^/\\]+$")) or "."
 local HISTORY_FILE = MOD_DIR .. "/history.csv"
@@ -399,7 +400,7 @@ local function tryHook()
     if hooked then return true end
     local fn = StaticFindObject(SHOW_DAMAGES_FN)
     if not fn or not fn:IsValid() then
-        pcall(function() LoadAsset("/Game/Interfaces/BP_Pool_Damages.BP_Pool_Damages") end)
+        pcall(function() LoadAsset(SHOW_DAMAGES_ASSET) end)
         fn = StaticFindObject(SHOW_DAMAGES_FN)
     end
     if not fn or not fn:IsValid() then return false end

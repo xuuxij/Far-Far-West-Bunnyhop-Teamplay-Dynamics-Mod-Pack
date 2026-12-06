@@ -37,7 +37,7 @@ Newest pack: https://github.com/xuuxij/Sveney-Super-Friends-Together-Time-5000/r
 4. Double-click `Verify.bat`. It must say OK and show the same fingerprint as everyone else in the lobby.
 
 Later: `Update.bat` checks this page for a newer pack and installs it. `Uninstall.bat` removes the pack and puts back whatever the install moved aside.
-The host ticks "Allow mods" when creating the room. Made for Far Far West Steam build 26708584 (CL 3041); after a game update, wait for a new pack.
+The host ticks "Allow mods" when creating the room. Made for Far Far West Steam build 27121194 (CL 4785); after a game update, wait for a new pack.
 
 ## What is in the repo
 

@@ -9,28 +9,28 @@
     "The other one widens the lobby's player list from 4 to 8 rows. Everything else (lobby cap, enemy",
     "scaling, gold magnet, colours) is done at runtime by the MorePlayers Lua mod."
   ],
-  "game": "Steam build 26708584 (CL 3041)",
+  "game": "Steam build 27121194 (CL 4785)",
   "assets": [
     {
       "path": "FarFarWest/Content/Enemies/Structures/BP_Structre_Cryptic_Sigil",
-      "uexpSha256": "9971b976d9a19e96eff66150c9646307dd2359058488d1580060d7cd43e90c28",
-      "uassetSha256": "1f29b1ba2cf9373bc6447333870c7f046315a40c520cf2623ee854ce36a4931a",
+      "uexpSha256": "92978968857109c7cfe5a9e6150be1c04d1dea5eee9c8b12f02b1754f4a7e346",
+      "uassetSha256": "fab72cb3d784435a732c0572beb2daca9641ff5f240bc32ba2ec76b31021147a",
       "patches": [
         {
           "offset": "0x2CD6",
-          "expect": "0c01000000",
-          "set": "5501000002",
+          "expect": "0e01000000",
+          "set": "5801000002",
           "note": "ubergraph: Select default K2Node_Select_Default -> Temp_int_Variable_1 (4-player value)"
         }
       ]
     },
     {
       "path": "FarFarWest/Content/Interfaces/MainMenu/UI_Menu_Container_CurrentSession",
-      "uexpSha256": "820d1d9e48f4d98d042a2d93710c44ca2b2c980fde5be8a33113ce781f4c6868",
-      "uassetSha256": "e63726435d926cc3b2d6b20db1a172479bc22276fe5f3f1f636085b2e81d2a59",
+      "uexpSha256": "ce9d65a6aa32f22fa86e60b54db60271d48b2e4c71d432f9c9e1dbbc0119c4c8",
+      "uassetSha256": "de4496dead789adfcc1dce29f1d605d554a2dbb901c4c0b90d0b968dd9fa2c10",
       "patches": [
         {
-          "offset": "0xBA9",
+          "offset": "0xB1B",
           "expect": "03",
           "set": "07",
           "note": "ubergraph: player list loop 'index <= 3' -> '<= 7' (8 rows)"
@@ -39,32 +39,32 @@
     },
     {
       "path": "FarFarWest/Content/Items/BP_Item_Downloader",
-      "uexpSha256": "4bbeaa602659b692a2631153a3908c31691035bebb2205d53ff57e89d2369046",
-      "uassetSha256": "d8168609f1bbc54c09db9fecbaa1f0474632452afb58e8b60a4c6c84456572ee",
+      "uexpSha256": "f52ee055ab7c92018e6b6290f89ec8887d23314d2ab3120cdb20373e058ce5d1",
+      "uassetSha256": "b64f2e703c2d04c6b75d105108d6b4fb66da3e6c52aa0e99715b155f095d13a3",
       "patches": [
         {
-          "offset": "0x1AAC",
-          "expect": "65",
-          "set": "9e",
+          "offset": "0x1BF2",
+          "expect": "67",
+          "set": "a0",
           "note": "ubergraph: Select default -> Temp_real_Variable (4-player value)"
         }
       ]
     },
     {
       "path": "FarFarWest/Content/Levels/Assets/Woodlands/BP_Woodlands_ShroomStone",
-      "uexpSha256": "26e77dc45c197166e87a8be0712486b18ec941d5cbb0b734fb32a27c646dfe52",
-      "uassetSha256": "805e62bc1bab8b5053d8aab4f1a617c729721fa94389b588dbed950ace309fcc",
+      "uexpSha256": "ed4343255fa1f9f43b47ae5216cf8244e7238a338ee3e1319a60fb9ca5478a45",
+      "uassetSha256": "f2fb58babbedda0d7d0a15583d6ae17d7a1522bb43bff1c147a2416a59b853af",
       "patches": [
         {
           "offset": "0x1C1B",
-          "expect": "f600000000",
-          "set": "3501000005",
+          "expect": "f800000000",
+          "set": "3801000005",
           "note": "ubergraph: Select default -> Temp_real_Variable_4"
         },
         {
           "offset": "0x1D24",
-          "expect": "f600000000",
-          "set": "3501000005",
+          "expect": "f800000000",
+          "set": "3801000005",
           "note": "ubergraph: second Select default -> Temp_real_Variable_4"
         }
       ]
@@ -84,46 +84,46 @@
     },
     {
       "path": "FarFarWest/Content/Objectives/Assets/Batteries/BP_KwartPillarButton",
-      "uexpSha256": "9f592336c9ecc2b22d64df97eaaa0df3c7b50e617d15a0a778d922cb6a2fedb6",
-      "uassetSha256": "06adf4679292b535958c10a40baabff04cd7244a71ba2989339d13cdfe45fc25",
+      "uexpSha256": "d0b620bce2017faeaf433c85b0f428bdca2ea7ffa57d795016d08911e89a876a",
+      "uassetSha256": "2ca3dd70bd9d5443cb02adb74cf4309213b0227993ce8cb258a31f379b4d9482",
       "patches": [
         {
           "offset": "0x3F2C",
-          "expect": "cf00000000",
-          "set": "0f01000002",
+          "expect": "d100000000",
+          "set": "1201000002",
           "note": "F_AssignWrongs: Select default -> Temp_int_Variable_1"
         }
       ]
     },
     {
       "path": "FarFarWest/Content/Objectives/Assets/DrillingMachine/BP_Gauge_DrillMachine",
-      "uexpSha256": "f1b654bdb1149c6ed081ccad6f2314af4c5b9bb74abf3837c71e9dba5d07f8ee",
-      "uassetSha256": "83f74259e0019a79dd5ec5b43e23108ef0031890ff2493378f50f8c2ce1e80f4",
+      "uexpSha256": "ab04bb04bf37e99788cf8192ca2701eac5769a5a49858d1e275b969f5740e764",
+      "uassetSha256": "18c2890a63dc7d8d9ba122481136ce9709698210e14638ca94e86595a227bb15",
       "patches": [
         {
-          "offset": "0x53F5",
-          "expect": "ef00",
-          "set": "3b01",
+          "offset": "0x544C",
+          "expect": "f100",
+          "set": "3d01",
           "note": "F_GetValueOverTimeBaseOnPlayerCount: Select default -> Temp_real_Variable"
         }
       ]
     },
     {
       "path": "FarFarWest/Content/Objectives/Assets/LaserCanon/BP_LaserCanon_Manager",
-      "uexpSha256": "70e749119b4729292af68fa365d37262cbda9c11de708172405ab5ffc30e6e63",
-      "uassetSha256": "4da7970d55a59d06c4a63f2c3ba2a4da9adacae44edd26b1cd75c003dbc49182",
+      "uexpSha256": "375b29e0a914dabfccf1226cc1ab20aa3ad66f8bafa06f57229b227d5568f6b5",
+      "uassetSha256": "88e522671754dfcf88ea9f9dccbdc659f300ea8d9f0a17159b305ee142721435",
       "patches": [
         {
-          "offset": "0x4D42",
-          "expect": "d000000000",
-          "set": "fe00000006",
+          "offset": "0x4D99",
+          "expect": "d200000000",
+          "set": "0001000006",
           "note": "F_OpenRandomVent: Select default -> Temp_int_Variable_5"
         }
       ]
     },
     {
       "path": "FarFarWest/Content/Objectives/Assets/Shredder/BP_KwartShredder",
-      "uexpSha256": "f794f4411bfbb821528150c70f2f9c064eb1ed7c0e8589f276b34079a76bc41d",
+      "uexpSha256": "02bbca25eb74feca2088a8e11b35c9f62ae539c20e7c234e0d7b959a86b7013e",
       "uassetSha256": "d723050a9b66eb12c79da37bbef0d927a590a5023e4fa6cc741902a1abe2b3a4",
       "patches": [
         {
@@ -136,83 +136,83 @@
     },
     {
       "path": "FarFarWest/Content/Objectives/Assets/TntMissile/BP_TntMissileLauncher",
-      "uexpSha256": "d9a3e71a7fcc3702ae427db03ce1b2d2196e15d5988749893f7c01fdd81f9f1d",
-      "uassetSha256": "507a726f9c440f4b4709060ef143f1f04b3b50a71b6d3e713ba1e5c282339d68",
+      "uexpSha256": "91b2410c7c15774ae2ad5b4182c85f112a411e70b5ad5e353dd202f8b3661923",
+      "uassetSha256": "17db57ae1a2e2a4d20a409ffca16c483faaffc82c5c5ade6c8ad3f62efd6d1ac",
       "patches": [
         {
           "offset": "0x3CFF",
-          "expect": "7101000002",
-          "set": "dc0100000c",
+          "expect": "7301000002",
+          "set": "df0100000c",
           "note": "ubergraph: requiredTnt Select default -> Temp_int_Variable_11 (last case, 4-player value)"
         },
         {
           "offset": "0x3F73",
-          "expect": "7101000000",
-          "set": "dc01000006",
+          "expect": "7301000000",
+          "set": "df01000006",
           "note": "ubergraph: timeRequiredToEnableAllLevers Select default -> Temp_int_Variable_5 (last case, 4-player value)"
         }
       ]
     },
     {
       "path": "FarFarWest/Content/Objectives/Assets/Totem/BP_CrypticTotem",
-      "uexpSha256": "365b27471e6380a76ff2f3b536f72c291a0ff18b527de7ae6a2e3b9ab500d853",
-      "uassetSha256": "2393aaf73460c46fb6d285c0a4c2aa5d9bb0d3cce2ff0003b5d1063dcb17ecd6",
+      "uexpSha256": "1475d9b33635be567bb5858548bc2ae857943eb8ec02da5d03f618a687d00183",
+      "uassetSha256": "0f44653a3b67584839494d635d82a56fa9c31cef9f1c862987f0c0d290a80402",
       "patches": [
         {
-          "offset": "0x3061",
-          "expect": "2101000002",
-          "set": "6f01000006",
+          "offset": "0x30BF",
+          "expect": "2601000002",
+          "set": "7401000006",
           "note": "ubergraph: required-enemies Select default -> Temp_int_Variable_5 (4-player value)"
         }
       ]
     },
     {
       "path": "FarFarWest/Content/Objectives/Assets/WaterPipeline/BP_WaterConverter",
-      "uexpSha256": "cebb0ff2f3b57c4c4818bf3b8f1d93b82612dc06c9b12b3e0359962a147719bf",
-      "uassetSha256": "e57e2d74a0fead12bbc61c2e6162d6e2f5c2d53fa2444741168e02f3e13e92c8",
+      "uexpSha256": "0899e99593e684e69f74a9d4eaf64f1fd25ef5319f4c7f64b7620911d3297d43",
+      "uassetSha256": "ec707371b48a5fbd2ff060cc6551e570b18e484ce15bce161712f5892e1460ea",
       "patches": [
         {
           "offset": "0x1AD8",
-          "expect": "b300000000",
-          "set": "de00000000",
+          "expect": "b500000000",
+          "set": "e000000000",
           "note": "ubergraph: required balls Select default -> Temp_real_Variable (4-player value)"
         },
         {
-          "offset": "0x4939",
-          "expect": "b300000000",
-          "set": "de00000000",
+          "offset": "0x49E6",
+          "expect": "b500000000",
+          "set": "e000000000",
           "note": "OnRep_addedBalls: load bar Select default -> Temp_real_Variable (4-player value)"
         }
       ]
     },
     {
       "path": "FarFarWest/Content/Quests/Assets/BP_DrSparkTwist_MarauderSpawner",
-      "uexpSha256": "b7babf89f28f80039490ea19dda49ba843c46c1170715dda34383c8acaf288b7",
-      "uassetSha256": "b13f49dbd35527ab77ca40be44fef5f15e13875845abb4359f0b9c63e91eebfa",
+      "uexpSha256": "067e058370a03d449746f28221c97606bf7185e7b400e50dc9636f79b7767e23",
+      "uassetSha256": "1090663adf3f71135b62273306a4bf6f0284f8d52bd91b2d61a84d6446806cb7",
       "patches": [
         {
-          "offset": "0x5722",
-          "expect": "df00000000",
-          "set": "0e01000002",
+          "offset": "0x57CF",
+          "expect": "e100000000",
+          "set": "1001000002",
           "note": "F_SpawnMarauders: Select default -> Temp_int_Variable_1"
         },
         {
-          "offset": "0x5A8D",
-          "expect": "df00000000",
-          "set": "0e01000002",
+          "offset": "0x5B3A",
+          "expect": "e100000000",
+          "set": "1001000002",
           "note": "F_SpawnMarauders: second Select default -> Temp_int_Variable_1"
         }
       ]
     },
     {
       "path": "FarFarWest/Content/Quests/BP_Quest_LadyGranny_C",
-      "uexpSha256": "6a153c9fdee02df821a5f4a985d6eef5f549f8e7dc3121aa82b21882f47fe958",
-      "uassetSha256": "327e9c45cf9ca235d68279569a8840cbfa66eaffe86396dd3bbd38d1534588cf",
+      "uexpSha256": "bae970b996ccea4c53242fd5bd7f100fefc62e2acaa5982d41196a5243d873d3",
+      "uassetSha256": "1762b26ac69b92e6d35d31685bd2d15f7c5b74da86fc618bdd721085a52f2ce0",
       "patches": [
         {
-          "offset": "0x4758",
+          "offset": "0x484B",
           "expect": "6500000000",
-          "set": "8600000002",
+          "set": "8700000002",
           "note": "F_GetAmountRequiredTeas: Select default -> Temp_int_Variable_1 (4-player value)"
         }
       ]

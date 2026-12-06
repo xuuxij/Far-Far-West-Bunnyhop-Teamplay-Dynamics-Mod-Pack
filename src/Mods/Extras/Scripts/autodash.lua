@@ -20,7 +20,7 @@
 local M = {}
 
 local DASH_ACTION = "IA_Dash"
-local DASH_HANDLER = "InpActEvt_IA_Dash_K2Node_EnhancedInputActionEvent_10"
+local DASH_HANDLER = "InpActEvt_IA_Dash_K2Node_EnhancedInputActionEvent_9" -- generated name, _10 before CL 4785
 local REFILL_S = 1.0      -- the game's dash comes back this long after a dash (hard-coded in BP_Player)
 local WAIT_EXTRA_S = 0.3  -- remember a landing for the refill plus this
 local RETRY_S = 0.05

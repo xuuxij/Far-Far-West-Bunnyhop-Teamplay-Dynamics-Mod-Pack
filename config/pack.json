@@ -1,11 +1,11 @@
 {
   "name": "SveneySuperFriendsTogetherTime5000",
   "title": "Sveney Super Friends Together Time 5000",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "game": {
-    "productVersion": "Steam build 26708584 (CL 3041)",
+    "productVersion": "Steam build 27121194 (CL 4785)",
     "exeRelativePath": "FarFarWest/Binaries/Win64/FarFarWest-Win64-Shipping.exe",
-    "exeSha256": "02B2E84C522882D480CD6F30333AC1975D2E08BB60298B15CE294964B250FB95"
+    "exeSha256": "584AC7BCE2452A588F971FF0E182CCC540A10AE4029F6E941255814B14C50FD0"
   },
   "ue4ss": {
     "repository": "UE4SS-RE/RE-UE4SS",
