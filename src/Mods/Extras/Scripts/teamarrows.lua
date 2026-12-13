@@ -1,14 +1,17 @@
--- Teammate arrows: a teammate who is off your screen and further away than
--- the distance you set (50 m to start with) gets an arrow at the edge of the
--- screen, pointing the way to turn, in that player's own colour. Your own
--- screen only.
--- Around the arrow a circle of dots fills in, one dot for every 10 m past
--- that distance. Once the circle is half full the arrow beats like a heart:
+-- Teammate rockets: a teammate who is off your screen and further away than
+-- the distance you set (50 m to start with) gets a little rocket at the edge
+-- of the screen, nose pointing the way to turn, in that player's own colour
+-- at full brightness, with a dark outline and a soft glow. (A cartoon rocket:
+-- rounded nose, two round thrusters at the back, a porthole and a flame.)
+-- Your own screen only. Before pack 1.12 these were arrows; the option keys
+-- still say "arrows" so old settings carry over.
+-- Around the rocket a circle of dots fills in, one dot for every 10 m past
+-- that distance. Once the circle is half full the rocket beats like a heart:
 -- it blinks and swells, faster and harder the further away the teammate is,
--- up to 1000 m. The distance can be written under the arrow.
--- OPTIONS: the arrows on or off with the distance on a slider, arrows for
+-- up to 1000 m. The distance can be written under the rocket.
+-- OPTIONS: the rockets on or off with the distance on a slider, rockets for
 -- every teammate or only the closest one past that distance, and the
--- distance text on or off. In edit mode a sample arrow on the left walks
+-- distance text on or off. In edit mode a sample rocket on the left walks
 -- through every distance, so the slider can be tried alone.
 -- The teammates are looked up twice a second (the engine keeps a list of the
 -- actors of each class); on every frame only they and the camera are read.
@@ -17,7 +20,6 @@ local M = {}
 
 local PLAYER_CLASS = "/Game/Player/BP_Player.BP_Player_C"
 local GAMEPLAY_LIB = "/Game/Gamework/BPFL_Gameplay.Default__BPFL_Gameplay_C"
-local ARROW_TEX = { path = "/Game/Interfaces/Textures/T_Arrow.T_Arrow" }        -- the game's thin chevron, pointing left
 local DOT_TEX = { path = "/Game/Interfaces/Textures/T_Ui_Circle.T_Ui_Circle" } -- a round disc
 local UNITS_PER_M = 100   -- the game's unit is a centimetre
 local M_PER_STEP = 5      -- the slider's 0..100 is 0..500 m
@@ -28,16 +30,42 @@ local FARTHEST_M = 1000   -- the heartbeat is at its strongest from here on
 local MAX_ARROWS = 8
 local SCAN_S, PLACE_S = 0.5, 0.1
 
--- Sizes in widget units. The arrow's middle stays EDGE from the screen's edge.
-local BOX = 96            -- each arrow's own canvas; the arrow sits in its middle
-local RING_R, DOT = 28, 6
-local ARROW_W, ARROW_H = 18, 36
-local EDGE = 72
-local TEXT_SIZE = 16
+-- Sizes in widget units. The rocket's middle stays EDGE from the screen's edge.
+local BOX = 120           -- each rocket's own canvas; the rocket sits in its middle
+local RING_R, DOT = 52, 8
+local ROCKET_W, ROCKET_H = 92, 58 -- the rocket's canvas; it points right and turns around its middle
+local EDGE = 84
+local TEXT_SIZE = 18
+
+-- The rocket, pointing right, as discs and boxes: { role, kind, x, y, w, h }
+-- with x, y the part's middle from the rocket's middle. A role is a shade of
+-- the player's colour (main, light, shade, glow); a colour table is fixed.
+-- OUTLINE parts are drawn first, grown by OUTLINE on every side, so the dark
+-- edge only shows around the outside.
+local OUTLINE = 3
+local INK = { R = 0, G = 0, B = 0, A = 0.7 }
+local GLASS = { R = 0.85, G = 0.95, B = 1, A = 1 }
+local GLINT = { R = 1, G = 1, B = 1, A = 0.55 }
+local HULL = {
+    { "disc", -16, -12, 26, 26 }, { "disc", -16, 12, 26, 26 }, -- the thrusters
+    { "box", 9, 0, 50, 22 },                                 -- the body
+    { "disc", 34, 0, 22, 22 },                               -- the nose
+}
+local DETAIL = {
+    { "shade", "box", 30, 0, 3, 22 },      -- the nose cone's seam
+    { "light", "box", 10, -6, 40, 3 },     -- shine along the top
+    { GLINT, "disc", 37, -5, 6, 5 },
+    { GLINT, "disc", -21, -19, 8, 6 }, { GLINT, "disc", -21, 5, 8, 6 },
+    { INK, "disc", 14, 0, 13, 13 }, { GLASS, "disc", 14, 0, 9, 9 }, -- the porthole
+}
+local HALO = { { 18, 10 }, { 6, -2 } }   -- two faint discs around it, grown by this much: a soft glow
+local FLAME = { x = -36, w = 26, h = 17 }  -- behind the thrusters; it flickers
+local FLAME_OUT = { R = 1, G = 0.45, B = 0.05, A = 1 }
+local FLAME_IN = { R = 1, G = 0.92, B = 0.35, A = 1 }
 
 -- The heartbeat: a strong beat and a softer second one, then a rest.
 local BEAT_SLOW_S, BEAT_FAST_S = 1.1, 0.42      -- time between heartbeats, half full .. farthest
-local SWELL_LOW, SWELL_HIGH = 0.12, 0.5          -- how much bigger the arrow gets on a beat
+local SWELL_LOW, SWELL_HIGH = 0.12, 0.5          -- how much bigger the rocket gets on a beat
 local DIP_LOW, DIP_HIGH = 0.3, 0.85              -- how far it fades between beats
 local SECOND_AT, SECOND = 0.26, 0.6              -- the second beat: where in the cycle, how strong
 local BEAT_WIDTH = 0.07                          -- share of the cycle each beat lasts
@@ -129,10 +157,30 @@ local function destroyUi()
     end
 end
 
--- One arrow: the circle of dots, the arrow (with a dark copy behind it) and the distance.
+-- The player's colour pushed to full brightness (its strongest channel to 1,
+-- the hue kept), and its shades for the rocket. These are linear colours: a
+-- little white mixed in looks much paler on screen, so only the shine has any.
+-- One palette per colour table, so the cheap setters see the same tables.
+local palettes = setmetatable({}, { __mode = "k" })
+local function paletteOf(color)
+    local pal = palettes[color]
+    if pal then return pal end
+    local m = math.max(color.R, color.G, color.B)
+    local c = m > 0.01 and { R = color.R / m, G = color.G / m, B = color.B / m } or { R = 1, G = 1, B = 1 }
+    pal = {
+        main = { R = c.R, G = c.G, B = c.B, A = 1 },
+        light = { R = c.R + (1 - c.R) * 0.5, G = c.G + (1 - c.G) * 0.5, B = c.B + (1 - c.B) * 0.5, A = 0.55 },
+        shade = { R = c.R * 0.45, G = c.G * 0.45, B = c.B * 0.45, A = 1 },
+        glow = { R = c.R, G = c.G, B = c.B, A = 0.2 },
+    }
+    palettes[color] = pal
+    return pal
+end
+
+-- One teammate: the circle of dots, the rocket and the distance.
 local function newSlot(p)
     local g = p:group(0, 0, BOX, BOX)
-    local s = { group = g, dots = {}, lit = -1 }
+    local s = { group = g, dots = {}, lit = -1, tinted = {} }
     local mid = BOX / 2
     for i = 1, DOTS do
         local a = math.rad(-90 + (i - 1) * 360 / DOTS) -- from the top, clockwise
@@ -140,9 +188,26 @@ local function newSlot(p)
         g:image(x - 1, y - 1, DOT + 2, DOT + 2, SHADOW, DOT_TEX) -- stays: the faint track shows how full the circle is
         s.dots[i] = g:image(x, y, DOT, DOT, WHITE, DOT_TEX)
     end
-    s.arrow = g:group(mid - ARROW_W, mid - ARROW_H / 2, ARROW_W * 2, ARROW_H)
-    s.arrow:image(ARROW_W / 2 - 3, -3, ARROW_W + 6, ARROW_H + 6, SHADOW, ARROW_TEX)
-    s.head = s.arrow:image(ARROW_W / 2, 0, ARROW_W, ARROW_H, WHITE, ARROW_TEX)
+    local r = g:group(mid - ROCKET_W / 2, mid - ROCKET_H / 2, ROCKET_W, ROCKET_H)
+    s.arrow = r
+    local function part(target, role, kind, x, y, w, h, ox, oy)
+        local img = target:image((ox or ROCKET_W / 2) + x - w / 2, (oy or ROCKET_H / 2) + y - h / 2, w, h,
+            type(role) == "table" and role or WHITE, kind == "disc" and DOT_TEX or nil)
+        if type(role) == "string" then s.tinted[#s.tinted + 1] = { img = img, role = role } end
+        return img
+    end
+    for _, g in ipairs(HALO) do part(r, "glow", "disc", 0, 0, ROCKET_W + g[1], ROCKET_H + g[2]) end
+    -- The flame has its own canvas, so it can flicker from where it leaves the thrusters.
+    s.flame = r:group(ROCKET_W / 2 + FLAME.x - FLAME.w / 2, ROCKET_H / 2 - FLAME.h / 2, FLAME.w, FLAME.h)
+    FFWUi.setPivot(s.flame, 1, 0.5)
+    part(s.flame, FLAME_OUT, "disc", 0, 0, FLAME.w, FLAME.h, FLAME.w / 2, FLAME.h / 2)
+    part(s.flame, FLAME_IN, "disc", 3, 0, FLAME.w * 0.55, FLAME.h * 0.55, FLAME.w / 2, FLAME.h / 2)
+    for _, h in ipairs(HULL) do part(r, INK, h[1], h[2], h[3], h[4] + OUTLINE * 2, h[5] + OUTLINE * 2) end
+    part(r, "main", "box", HULL[3][2], HULL[3][3], HULL[3][4], HULL[3][5]) -- body under the thrusters
+    part(r, "main", "disc", HULL[1][2], HULL[1][3], HULL[1][4], HULL[1][5])
+    part(r, "main", "disc", HULL[2][2], HULL[2][3], HULL[2][4], HULL[2][5])
+    part(r, "main", "disc", HULL[4][2], HULL[4][3], HULL[4][4], HULL[4][5])
+    for _, d in ipairs(DETAIL) do part(r, d[1], d[2], d[3], d[4], d[5], d[6]) end
     s.text = g:text(0, mid + RING_R + DOT / 2 + 1, TEXT_SIZE, C.text, { width = BOX, justify = 1, height = TEXT_SIZE + 6 })
     FFWUi.setShown(g, false)
     s.shown = false
@@ -197,8 +262,16 @@ local function drawSlot(s, x, y, angle, m, color, t)
         for i, d in ipairs(s.dots) do FFWUi.setShown(d, i <= lit) end
         s.lit = lit
     end
-    for _, d in ipairs(s.dots) do FFWUi.setBoxColor(d, color) end
-    FFWUi.setBoxColor(s.head, color)
+    local pal = paletteOf(color)
+    for _, d in ipairs(s.dots) do FFWUi.setBoxColor(d, pal.main) end
+    for _, p in ipairs(s.tinted) do FFWUi.setBoxColor(p.img, pal[p.role]) end
+    -- The flame flickers: two quick wobbles, rounded so the widget is only touched when it shows.
+    local f = 0.75 + 0.45 * (0.5 + 0.5 * math.sin(t * 31)) * (0.5 + 0.5 * math.sin(t * 17.3 + 1))
+    f = math.floor(f * 20 + 0.5) / 20
+    if s.flame.flick ~= f then
+        s.flame.widget:SetRenderScale({ X = f, Y = 0.8 + 0.2 * f })
+        s.flame.flick = f
+    end
     -- Half full: the heartbeat, from gentle there to strongest at FARTHEST_M.
     local sc, alpha = 1, 1
     if lit * 2 >= DOTS then
@@ -211,7 +284,7 @@ local function drawSlot(s, x, y, angle, m, color, t)
     end
     setScale(s.arrow, math.floor(sc * 100 + 0.5) / 100)
     setOpacity(s.arrow, math.floor(alpha * 50 + 0.5) / 50)
-    FFWUi.setAngle(s.arrow, math.floor((angle - 180) * 2 + 0.5) / 2) -- the texture points left
+    FFWUi.setAngle(s.arrow, math.floor(angle * 2 + 0.5) / 2) -- the rocket is drawn pointing right
     local wantText = ctx.option("tmdist")
     FFWUi.setShown(s.text, wantText)
     if wantText then FFWUi.setText(s.text, string.format("%d m", math.floor(m + 0.5))) end
@@ -238,7 +311,7 @@ local function hideAll()
     diag.shown = 0
 end
 
--- Where on the edge an arrow pointing (vx, vy) goes, from the screen's middle.
+-- Where on the edge a rocket pointing (vx, vy) goes, from the screen's middle.
 local function onEdge(vx, vy, hw, hh)
     local ax, ay = hw - EDGE, hh - EDGE
     if math.abs(vx) < 1e-6 and math.abs(vy) < 1e-6 then vy = 1 end -- straight behind: point down
@@ -379,7 +452,7 @@ function M.destroy()
 end
 
 function M.dump()
-    log(string.format("  teammate arrows: on=%s distance=%d m every teammate=%s distance text=%s teammates=%d arrows now=%d nearest past it=%s scans=%d slope px=%s last error=%s",
+    log(string.format("  teammate rockets: on=%s distance=%d m every teammate=%s distance text=%s teammates=%d rockets now=%d nearest past it=%s scans=%d slope px=%s last error=%s",
         tostring(ctx.option("tmarrows")), M.threshold(), tostring(ctx.option("tmall")), tostring(ctx.option("tmdist")),
         mateCount, diag.shown, diag.nearest and string.format("%.0f m", diag.nearest) or "none", diag.scans,
         tostring(pxPerTan and math.floor(pxPerTan)), tostring(diag.err)))

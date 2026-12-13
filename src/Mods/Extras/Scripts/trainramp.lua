@@ -13,6 +13,12 @@
 -- timer again by the same name replaces it, so a step sets the running ones
 -- again with a shorter time. A timer's interval is its elapsed plus its
 -- remaining time; when the game sets one again itself, that is its new base.
+-- Then big enemies only (its own switch in OPTIONS): 2 min after the ramp
+-- reaches 4x, the small enemies (the Easy tier: in the train wave grunts,
+-- ravens and revolvers) stop, and the other tiers keep speeding up, 25% at a
+-- step, for 5 more steps (5x, 6.2x, 7.8x, 9.8x, 12.2x). The first of those
+-- steps comes with the stop, the rest one step time apart. Stopping is a
+-- paused timer (K2_PauseTimer); switching off puts the game's own time back.
 
 local UEHelpers = require("UEHelpers")
 
@@ -26,8 +32,13 @@ M.STEP_CHOICES = {
     { name = "30 s", seconds = 30 }, { name = "1 min", seconds = 60 }, { name = "1 min 30 s", seconds = 90 },
     { name = "2 min", seconds = 120 }, { name = "2 min 30 s", seconds = 150 }, { name = "3 min", seconds = 180 },
 }
--- Defaults; "trainpct" and "traincap" in settings-options.txt (values=...) change them.
+-- Defaults; "trainpct", "traincap", "trainbigwait" (seconds) and "trainbigsteps"
+-- in settings-options.txt (values=...) change them.
 local STEP_PCT, CAP = 25, 4
+local SMALL_FN = "F_SpawnEasy"   -- the small enemies' tier
+local BIG_WAIT_S, BIG_STEPS = 120, 5
+local BIG_SUFFIX = " BIG ONLY"   -- after the multiplier in the chat line
+local SUB_RATE, SUB_BIG = "ENEMY SPAWN RATE", "BIG ENEMIES ONLY"
 local MIN_INTERVAL_S = 0.05
 local CHECK_EVERY_S = 1
 local CHAT_PREFIX = "ENEMY SPAWNS "
@@ -47,8 +58,8 @@ local CHAT = {
 
 local ctx, FFWUi, C, log
 local nextCheck = 0
-local ramp = { arrivedAt = nil, level = 0, stepAt = 0, nextAt = 0, mult = 1 }
-local timers = {}    -- wave address .. function -> { wave, fn, base, set }
+local ramp = { arrivedAt = nil, level = 0, stepAt = 0, nextAt = 0, mult = 1, big = 0 } -- big: steps past the cap
+local timers = {}    -- wave address .. function -> { wave, fn, base, set, paused }
 local chat = { count = nil, last = nil }
 local showing = nil  -- { text, t0 }
 local panel, ui = nil, nil
@@ -104,11 +115,22 @@ local function multFor(level)
     return math.min(cap(), (1 + stepPct() / 100) ^ level)
 end
 
+local function bigOn() return ctx.option("trainbig") end
+local function bigWait() return math.max(0, tonumber(ctx.value("trainbigwait", BIG_WAIT_S)) or BIG_WAIT_S) end
+local function bigSteps() return math.max(0, math.floor(tonumber(ctx.value("trainbigsteps", BIG_STEPS)) or BIG_STEPS)) end
+
+-- When the next step is due: the first big step waits bigWait() after the
+-- cap was reached, every other step one step time after the last.
+local function nextStepAt()
+    if ramp.mult >= cap() and ramp.big == 0 then return ramp.stepAt + bigWait() end
+    return ramp.stepAt + M.stepSeconds()
+end
+
 ---------------------------------------------------------------------------
 -- The big text
 ---------------------------------------------------------------------------
-local function show(m)
-    showing = { text = M.multText(m), t0 = FFWUi.now() }
+local function show(m, big)
+    showing = { text = M.multText(m), sub = big and SUB_BIG or SUB_RATE, t0 = FFWUi.now() }
 end
 
 local function buildPanel()
@@ -128,7 +150,7 @@ local function buildPanel()
         big = big,
         sub = p:text(0, 138, 22, C.text, { font = "text", width = W, justify = 1, height = 30 }),
     }
-    FFWUi.setText(ui.sub, "ENEMY SPAWN RATE")
+    FFWUi.setText(ui.sub, SUB_RATE)
     panel = p
     p:show()
 end
@@ -149,6 +171,7 @@ local function draw(pc, t)
     if not panel then buildPanel() end
     if not panel then return end
     FFWUi.setText(ui.big, showing.text)
+    FFWUi.setText(ui.sub, showing.sub)
     local a = 1
     if age < FADE_IN_S then a = age / FADE_IN_S end
     if age > FADE_IN_S + HOLD_S then a = 1 - (age - FADE_IN_S - HOLD_S) / FADE_OUT_S end
@@ -175,14 +198,15 @@ local function trainWaiting(pc)
     return false
 end
 
--- Sets every running spawn timer of every wave to its base time / mult.
-local function applyToWaves(pc, mult)
+-- Sets every running spawn timer of every wave to its base time / mult; with
+-- smallOff the small enemies' timer is paused instead (and resumed without).
+local function applyToWaves(pc, mult, smallOff)
     local k = ksl()
     if not valid(k) then
         diag.err = "KismetSystemLibrary not found"
         return
     end
-    local seen, nTimers = {}, 0
+    local seen, nTimers, nPaused = {}, 0, 0
     local waves = actorsOf(pc, WAVE_CLASS)
     diag.waves = #waves
     for _, wave in ipairs(waves) do
@@ -202,6 +226,23 @@ local function applyToWaves(pc, mult)
                 elseif math.abs(rate - (tr.set or tr.base)) > (tr.set or tr.base) * 0.02 then
                     tr.base, tr.set = rate, nil -- the game set this timer again itself
                 end
+                if fn == SMALL_FN then
+                    local paused = k:K2_IsTimerPaused(wave, fn) == true
+                    if smallOff then
+                        if not paused then -- also after the game set it again itself
+                            k:K2_PauseTimer(wave, fn)
+                            diag.sets = diag.sets + 1
+                        end
+                        tr.paused = true
+                        nPaused = nPaused + 1
+                        return
+                    end
+                    if paused and tr.paused then
+                        k:K2_UnPauseTimer(wave, fn)
+                        diag.sets = diag.sets + 1
+                    end
+                    tr.paused = nil
+                end
                 local want = math.max(MIN_INTERVAL_S, tr.base / mult)
                 if math.abs(rate - want) > want * 0.01 then
                     k:K2_SetTimer(wave, fn, want, true, false, 0, 0)
@@ -215,14 +256,14 @@ local function applyToWaves(pc, mult)
     for key in pairs(timers) do
         if not seen[key] then timers[key] = nil end -- that wave or timer ended
     end
-    diag.timers = nTimers
+    diag.timers, diag.paused = nTimers, nPaused
 end
 
--- Puts every timer this changed back to the game's own time.
+-- Puts every timer this changed or paused back to the game's own time.
 local function restore()
     local k = ksl()
     for _, tr in pairs(timers) do
-        if tr.set and valid(tr.wave) and valid(k) then
+        if (tr.set or tr.paused) and valid(tr.wave) and valid(k) then
             pcall(function()
                 if k:K2_TimerExists(tr.wave, tr.fn) then k:K2_SetTimer(tr.wave, tr.fn, tr.base, true, false, 0, 0) end
             end)
@@ -231,12 +272,12 @@ local function restore()
     timers = {}
 end
 
-local function broadcast(pc, m)
+local function broadcast(pc, m, big)
     local ok, err = pcall(function()
         local ps = pc.PlayerState
         ps:F_AddMessageToChat_Server({
             [CHAT.name] = str(ps:GetPlayerName()),
-            [CHAT.text] = FText(CHAT_PREFIX .. M.multText(m)),
+            [CHAT.text] = FText(CHAT_PREFIX .. M.multText(m) .. (big and BIG_SUFFIX or "")),
             [CHAT.color] = RED,
             [CHAT.ps] = ps,
         })
@@ -244,15 +285,15 @@ local function broadcast(pc, m)
     if ok then diag.sent = diag.sent + 1 else diag.err = "chat send: " .. tostring(err) end
 end
 
-local function announce(pc, m)
-    show(m)
-    broadcast(pc, m)
-    log(string.format("train ramp: %s (level %d)", M.multText(m), ramp.level))
+local function announce(pc, m, big)
+    show(m, big)
+    broadcast(pc, m, big)
+    log(string.format("train ramp: %s (level %d%s)", M.multText(m), ramp.level, big and string.format(", big enemies only, step %d", ramp.big) or ""))
 end
 
 local function stop()
     restore()
-    ramp.arrivedAt, ramp.level, ramp.mult = nil, 0, 1
+    ramp.arrivedAt, ramp.level, ramp.mult, ramp.big = nil, 0, 1, 0
 end
 
 local function hostTick(pc, t)
@@ -262,16 +303,24 @@ local function hostTick(pc, t)
     end
     if not ramp.arrivedAt then
         if not trainWaiting(pc) then return end
-        ramp.arrivedAt, ramp.level, ramp.mult = t, 0, 1
-        ramp.stepAt, ramp.nextAt = t, t + M.stepSeconds()
+        ramp.arrivedAt, ramp.level, ramp.mult, ramp.big = t, 0, 1, 0
+        ramp.stepAt = t
+        ramp.nextAt = nextStepAt()
         announce(pc, 1)
     elseif t >= ramp.nextAt and ramp.mult < cap() then
         ramp.level = ramp.level + 1
         ramp.mult = multFor(ramp.level)
-        ramp.stepAt, ramp.nextAt = t, t + M.stepSeconds()
+        ramp.stepAt = t
+        ramp.nextAt = nextStepAt()
         announce(pc, ramp.mult)
+    elseif t >= ramp.nextAt and bigOn() and ramp.big < bigSteps() then
+        ramp.big = ramp.big + 1
+        ramp.mult = cap() * (1 + stepPct() / 100) ^ ramp.big
+        ramp.stepAt = t
+        ramp.nextAt = nextStepAt()
+        announce(pc, ramp.mult, true)
     end
-    applyToWaves(pc, ramp.mult)
+    applyToWaves(pc, ramp.mult, ramp.big > 0)
 end
 
 ---------------------------------------------------------------------------
@@ -294,9 +343,9 @@ local function readChat(pc)
             local m = arr[i]
             local sender = try(function() return m[CHAT.ps]:GetAddress() end)
             if sender ~= mine then
-                local num = str(m[CHAT.text]):match("^" .. CHAT_PREFIX .. "(%d+%.?%d*)x$")
-                if num and tonumber(num) then
-                    show(tonumber(num))
+                local num, rest = str(m[CHAT.text]):match("^" .. CHAT_PREFIX .. "(%d+%.?%d*)x(.*)$")
+                if num and tonumber(num) and (rest == "" or rest == BIG_SUFFIX) then
+                    show(tonumber(num), rest == BIG_SUFFIX)
                     diag.heard = diag.heard + 1
                 end
             end
@@ -329,20 +378,25 @@ function M.tick(pc, t, inGame)
     end
 end
 
--- The switch or the step time changed in OPTIONS (game thread). A new step
--- time counts from the last step, so the level never drops.
+-- A switch or the step time changed in OPTIONS (game thread). A new step
+-- time counts from the last step, so the level never drops. Switching the
+-- big-enemies stage off brings the small enemies back at the 4x rate.
 function M.changed(pc)
     if not ramp.arrivedAt then return end
     if not ctx.option("trainramp") then
         stop()
         return
     end
-    ramp.nextAt = ramp.stepAt + M.stepSeconds()
+    if ramp.big > 0 and not bigOn() then
+        ramp.big, ramp.mult = 0, cap()
+        log("train ramp: big enemies only switched off, back to " .. M.multText(ramp.mult))
+    end
+    ramp.nextAt = nextStepAt()
     nextCheck = 0
 end
 
 function M.reset()
-    ramp.arrivedAt, ramp.level, ramp.mult = nil, 0, 1
+    ramp.arrivedAt, ramp.level, ramp.mult, ramp.big = nil, 0, 1, 0
     timers, chat.count, showing = {}, nil, nil
 end
 
@@ -353,12 +407,13 @@ end
 
 function M.dump()
     local now = FFWUi.now()
-    log(string.format("  train ramp: on=%s host=%s train=%s step=%ds +%g%% cap %gx, ramp %s, waves=%d timers=%d sets=%d sent=%d heard=%d last error=%s",
+    log(string.format("  train ramp: on=%s host=%s train=%s step=%ds +%g%% cap %gx, big only=%s after %ds for %d steps, ramp %s, waves=%d timers=%d paused=%d sets=%d sent=%d heard=%d last error=%s",
         tostring(ctx.option("trainramp")), tostring(diag.host), diag.train, M.stepSeconds(), stepPct(), cap(),
-        ramp.arrivedAt and string.format("%s for %ds, next in %ds", M.multText(ramp.mult), math.floor(now - ramp.arrivedAt), math.max(0, math.floor(ramp.nextAt - now))) or "not started",
-        diag.waves, diag.timers, diag.sets, diag.sent, diag.heard, tostring(diag.err)))
+        tostring(bigOn()), bigWait(), bigSteps(),
+        ramp.arrivedAt and string.format("%s (big step %d) for %ds, next in %ds", M.multText(ramp.mult), ramp.big, math.floor(now - ramp.arrivedAt), math.max(0, math.floor(ramp.nextAt - now))) or "not started",
+        diag.waves, diag.timers, diag.paused or 0, diag.sets, diag.sent, diag.heard, tostring(diag.err)))
     for _, tr in pairs(timers) do
-        log(string.format("    %s every %.2f s (game's own %.2f s)", tr.fn, tr.set or tr.base, tr.base))
+        log(string.format("    %s every %.2f s (game's own %.2f s)%s", tr.fn, tr.set or tr.base, tr.base, tr.paused and ", paused" or ""))
     end
 end
 

@@ -25,7 +25,7 @@
 --   Ctrl+F5             write what every part is doing to UE4SS.log
 -- Each part lives in its own file next to this one.
 
-local MOD_VERSION = "1.5.0"
+local MOD_VERSION = "1.6.0"
 
 local CONFIG = {
     REFRESH_MS = 16,         -- landing checks and the dial needle
@@ -82,6 +82,8 @@ local OPTIONS = {
     { key = "trainramp", label = "More enemies after the train", hint = "host only: spawns 25% faster every step, up to 4x",
         dropdown = { key = "trainstep", label = "Faster every", choices = trainramp.STEP_CHOICES },
         changed = function(pc) trainramp.changed(pc) end },
+    { key = "trainbig", label = "Then big enemies only", hint = "2 min at 4x: small ones stop, 5 more steps to 12x",
+        changed = function(pc) trainramp.changed(pc) end },
     { key = "autodash", label = "Auto dash", hint = "keep dash held to dash again on every landing" },
     { key = "autodashkeep", label = "Auto dash keeps speed", hint = "landing no longer slows the next dash: top speed",
         slider = "autodashcap", default = 50, format = function(pct) return autodash.capText(pct) end,
@@ -92,11 +94,11 @@ local OPTIONS = {
     { key = "clearzone", label = "Clear zone at crosshair", hint = "markers fade inside the ring: drag for its size",
         slider = "clearzonepx", default = 50, format = function(pct) return (pct * 6) .. " px" end,
         changed = function(pc) clearzone.changed(pc) end },
-    { key = "tmarrows", label = "Teammate arrows", hint = "at the screen's edge, for teammates further than this",
+    { key = "tmarrows", label = "Teammate rockets", hint = "at the screen's edge, for teammates further than this",
         slider = "tmarrowm", default = 10, format = function(pct) return (pct * 5) .. " m" end,
         changed = function(pc) teamarrows.changed(pc) end },
-    { key = "tmall", label = "Arrows for every teammate", hint = "off: only the closest one past that distance", off = "CLOSEST" },
-    { key = "tmdist", label = "Distance under arrows", hint = "how many metres away, under each arrow" },
+    { key = "tmall", label = "Rockets for every teammate", hint = "off: only the closest one past that distance", off = "CLOSEST" },
+    { key = "tmdist", label = "Distance under rockets", hint = "how many metres away, under each rocket" },
     { key = "ffglow", label = "Teammate hit glow", hint = "a teammate you hit flashes in your colour" },
     { key = "ffmarker", label = "Teammate hit marker", hint = "your hit marker turns that colour too",
         changed = function(pc) friendlyfire.preview(pc, "marker") end },
