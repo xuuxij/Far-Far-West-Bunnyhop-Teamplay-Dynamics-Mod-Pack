@@ -13,6 +13,20 @@
 -- function) changes the launch the tick just asked for
 -- (CharacterMovement.PendingLaunchVelocity): it adds speed toward where you
 -- look until your horizontal speed is the held speed again.
+-- Which hook: since CL 4785 a hook on ReceiveTick never fires. UE4SS sees
+-- Blueprint code only through ProcessLocalScriptFunction, and in this build
+-- the copy of it that runs events the engine calls itself (the tick, through
+-- ProcessEvent and ProcessInternal) is inlined, so only Blueprint-to-Blueprint
+-- calls reach the hook. ReceiveTick does nothing but call
+-- ExecuteUbergraph_BP_Item_Jetpack (a Blueprint call), so the hook is on that
+-- (checked in game 2026-12-13: ReceiveTick 0 calls, the ubergraph about 72 a
+-- second for the tick alone). The ubergraph also runs the jetpack's other
+-- events (the fuel timeline every frame, start, stop ...); a second call in
+-- the same frame finds the launch already topped up and changes nothing, and
+-- the loss check runs at most once per frame. ReceiveTick is still hooked
+-- too, in case a later UE4SS sees it again.
+-- 1.12.0 had only the ReceiveTick hook, so it never ran on CL 4785 and up:
+-- the game's own momentum transition was all there was.
 --   - The held speed is your speed when the flight started. It never rises,
 --     so this never adds speed, and it is only above the jetpack's own 1024
 --     that anything happens, so normal flying is unchanged.
@@ -31,16 +45,18 @@
 
 local M = {}
 
-local TICK_FN = "/Game/Items/BP_Item_Jetpack.BP_Item_Jetpack_C:ReceiveTick"
+local CLASS = "/Game/Items/BP_Item_Jetpack.BP_Item_Jetpack_C"
+local HOOK_FNS = { CLASS .. ":ExecuteUbergraph_BP_Item_Jetpack", CLASS .. ":ReceiveTick" }
 local CRUISE = 1024       -- the jetpack's own speed (a constant in its tick)
 local NEW_FLIGHT_S = 0.3  -- no flight frame for this long: the next one starts a new flight
 local SUPPORT_COS = 0.5   -- the speed is held while you fly within 60 degrees of where you look
 local LOSS_RATE = 2       -- per second: losing speed faster than this (a crash, the ground, a hard turn) lowers the held speed
+local SAME_FRAME_S = 0.003 -- calls closer than this are the same frame: no second loss check (os.clock is 1 ms here)
 
 local ctx, FFWUi, log
-local hooked, hookNextTry = false, 0
-local lastFlightT, held = -1e9, 0
-local diag = { frames = 0, flights = 0, kept = 0, writeFails = 0, lastEntry = 0, lastKeep = 0, lost = 0, err = nil }
+local hooked, hookNextTry = {}, 0
+local lastFlightT, lastCheckT, held = -1e9, -1e9, 0
+local diag = { calls = 0, frames = 0, flights = 0, kept = 0, writeFails = 0, lastEntry = 0, lastKeep = 0, lost = 0, err = nil }
 
 local function try(f, ...)
     local ok, v = pcall(f, ...)
@@ -60,13 +76,15 @@ local function adjust(t, vx, vy, px, py, dx, dy)
     local speed = math.sqrt(vx * vx + vy * vy)
     if t - lastFlightT > NEW_FLIGHT_S then
         held = speed
+        lastCheckT = t
         diag.flights, diag.lastEntry = diag.flights + 1, held
-    else
-        local dt = math.min(0.1, math.max(0, t - lastFlightT))
+    elseif t - lastCheckT >= SAME_FRAME_S then
+        local dt = math.min(0.1, t - lastCheckT)
         if speed < held * math.exp(-LOSS_RATE * dt) then -- a crash, the ground, a hard turn: that speed is gone
             held = speed
             diag.lost = diag.lost + 1
         end
+        lastCheckT = t
     end
     lastFlightT = t
     if held <= CRUISE or not dx then return nil end
@@ -82,13 +100,14 @@ M._adjust = adjust
 function M._held() return held end
 
 local function onFlightTick(self)
+    diag.calls = diag.calls + 1
     if not ctx.option("jetkeep") then return end
+    local item = self:get()
+    if item.isJetpacking ~= true or item.isUsingInitialBoost == true then return end
     local pc = FFWUi.localController()
     if not pc then return end
-    local item = self:get()
     local pawn, mine = item.owningPlayer, try(function() return pc.Pawn end)
     if not (valid(pawn) and valid(mine)) or pawn:GetAddress() ~= mine:GetAddress() then return end
-    if item.isJetpacking ~= true or item.isUsingInitialBoost == true then return end
     local cmc = pawn.CharacterMovement
     local v, p = cmc.Velocity, cmc.PendingLaunchVelocity
     local px, py = p.X, p.Y
@@ -109,17 +128,20 @@ end
 
 -- The jetpack's class loads with the first jetpack; tried every 2 s until then.
 local function tryHook(t)
-    if hooked or t < hookNextTry then return end
+    if hooked[1] or t < hookNextTry then return end
     hookNextTry = t + 2
-    if not valid(StaticFindObject(TICK_FN)) then return end
-    local ok, err = pcall(function()
-        RegisterHook(TICK_FN, function(self)
-            local okh, e = pcall(onFlightTick, self)
-            if not okh then diag.err = "tick: " .. tostring(e) end
-        end)
-    end)
-    hooked = ok
-    if ok then log("jetpack: hooked " .. TICK_FN) else diag.err = "hook: " .. tostring(err) end
+    for i, fn in ipairs(HOOK_FNS) do
+        if not hooked[i] and valid(StaticFindObject(fn)) then
+            local ok, err = pcall(function()
+                RegisterHook(fn, function(self)
+                    local okh, e = pcall(onFlightTick, self)
+                    if not okh then diag.err = "flight: " .. tostring(e) end
+                end)
+            end)
+            hooked[i] = ok
+            if ok then log("jetpack: hooked " .. fn) else diag.err = "hook: " .. tostring(err) end
+        end
+    end
 end
 
 function M.init(c)
@@ -131,8 +153,8 @@ function M.tick(pc, t, inGame)
 end
 
 function M.dump()
-    log(string.format("  jetpack keeps speed: on=%s hooked=%s flight frames=%d flights=%d kept=%d real losses=%d writes failed=%d last start speed=%.0f last kept=%.0f held now=%.0f last error=%s",
-        tostring(ctx.option("jetkeep")), tostring(hooked), diag.frames, diag.flights, diag.kept, diag.lost, diag.writeFails,
+    log(string.format("  jetpack keeps speed: on=%s hooked ubergraph=%s tick=%s hook calls=%d flight frames=%d flights=%d kept=%d real losses=%d writes failed=%d last start speed=%.0f last kept=%.0f held now=%.0f last error=%s",
+        tostring(ctx.option("jetkeep")), tostring(hooked[1] == true), tostring(hooked[2] == true), diag.calls, diag.frames, diag.flights, diag.kept, diag.lost, diag.writeFails,
         diag.lastEntry, diag.lastKeep, held, tostring(diag.err)))
 end
 

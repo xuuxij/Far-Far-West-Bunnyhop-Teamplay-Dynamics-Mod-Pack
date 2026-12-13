@@ -25,7 +25,7 @@
 --   Ctrl+F5             write what every part is doing to UE4SS.log
 -- Each part lives in its own file next to this one.
 
-local MOD_VERSION = "1.6.0"
+local MOD_VERSION = "1.6.1"
 
 local CONFIG = {
     REFRESH_MS = 16,         -- landing checks and the dial needle

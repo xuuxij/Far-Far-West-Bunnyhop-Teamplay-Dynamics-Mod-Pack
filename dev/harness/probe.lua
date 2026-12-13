@@ -31,7 +31,7 @@ do
         end)
         at(67500, "go", function()
             local ui = FFWUi.localController().Pawn.UI_StartMission
-            ui["BndEvt__UI_StartMission_Button_Go_K2Node_ComponentBoundEvent_7_OnButtonReleasedEvent__DelegateSignature"](ui)
+            ui:F_ClickStartButton() -- game 0.4.0.1 (CL 4994); the old Button_Go bound event is gone
             return "called"
         end)
         at(105000, "mission", function()
