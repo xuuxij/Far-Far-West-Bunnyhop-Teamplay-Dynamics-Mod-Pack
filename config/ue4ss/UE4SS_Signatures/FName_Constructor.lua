@@ -1,4 +1,4 @@
--- FName::FName(const wchar_t*) for Far Far West CL 4785 (UE 5.8.4).
+-- FName::FName(const wchar_t*) for Far Far West CL 4785 (UE 5.8.4); still one match on CL 4994.
 -- This build has no separate three-argument constructor; the two-argument one
 -- (always FNAME_Add) is what the game itself calls. It ignores the loader's
 -- FindType argument.

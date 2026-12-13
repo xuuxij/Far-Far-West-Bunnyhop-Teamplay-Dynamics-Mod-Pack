@@ -1,4 +1,4 @@
--- ProcessLocalScriptFunction for Far Far West CL 4785 (UE 5.8.4).
+-- ProcessLocalScriptFunction for Far Far West CL 4785 (UE 5.8.4); still one match on CL 4994.
 -- In this build the bytecode step is no longer inlined into the interpreter
 -- loop, so the pre-patch pattern does not match.
 function Register()

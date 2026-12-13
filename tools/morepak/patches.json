@@ -9,7 +9,7 @@
     "The other one widens the lobby's player list from 4 to 8 rows. Everything else (lobby cap, enemy",
     "scaling, gold magnet, colours) is done at runtime by the MorePlayers Lua mod."
   ],
-  "game": "Steam build 27121194 (CL 4785)",
+  "game": "Steam build 27296792 (CL 4994)",
   "assets": [
     {
       "path": "FarFarWest/Content/Enemies/Structures/BP_Structre_Cryptic_Sigil",
