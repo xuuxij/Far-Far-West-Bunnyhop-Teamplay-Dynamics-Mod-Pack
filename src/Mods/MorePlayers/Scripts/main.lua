@@ -10,12 +10,14 @@
 --                count; past 4 it uses the 4-player entry
 --   colours.lua  players 5..8 get their own name colours instead of repeating
 --                players 1..4
+--   leaderboard.lua  the end-of-mission leaderboard gets a score card for players
+--                5..8 too (it has four built in); the row shrinks to fit
 --   status.lua   publishes what the mod is doing for the Extras panel
 -- The objectives that break at 5+ players (TNT, totem, pillar, shredder, laser,
 -- drill, sigil, ...) are fixed by the pack's own pak (ZZZ_SveneySuperFriendsTogetherTime5000_P), not here.
 -- Settings: settings.txt next to Scripts (made with defaults on first run).
 
-local MOD_VERSION = "1.0.0"
+local MOD_VERSION = "1.1.0"
 
 local MOD_DIR = (debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*)[/\\]Scripts[/\\][^/\\]+$")) or "."
 
@@ -122,12 +124,14 @@ local cap = require("cap")
 local scaling = require("scaling")
 local magnet = require("magnet")
 local colours = require("colours")
+local leaderboard = require("leaderboard")
 local status = require("status")
 
 cap.init(ctx)
 scaling.init(ctx)
 magnet.init(ctx)
 colours.init(ctx)
+leaderboard.init(ctx)
 status.init(ctx)
 
 log(string.format("v%s loaded: lobby size %d, scaling %s (health %s, pacing x%.2f per extra player, loot %s), colours %s",
