@@ -11,7 +11,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $mods = 'C:\Program Files (x86)\Steam\steamapps\common\FarFarWest\FarFarWest\Binaries\Win64\ue4ss\Mods'
 $bak = Join-Path $PSScriptRoot 'backup'
 $userFiles = 'DamageMeter\settings.txt', 'DamageMeter\history.csv', 'DamageMeter\totals.txt', 'StatsPanel\settings.txt',
-    'Extras\settings-options.txt', 'Extras\settings-moreplayers.txt', 'Extras\settings-speedometer.txt', 'MorePlayers\settings.txt'
+    'Extras\settings-options.txt', 'Extras\settings-moreplayers.txt', 'Extras\settings-speedometer.txt', 'Extras\settings-leaderboard.txt', 'MorePlayers\settings.txt'
 $MAX_AGE_H = 12
 
 # Backups of this cycle: backup\<yyyyMMdd-HHmmss> without a restored.txt, oldest first.

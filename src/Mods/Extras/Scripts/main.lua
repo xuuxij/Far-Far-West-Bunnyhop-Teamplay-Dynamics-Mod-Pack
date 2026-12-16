@@ -13,6 +13,8 @@
 --                       fills in with the distance, and far out it beats
 --   Map rockets         on the big map every player is that same rocket, in
 --                       their colour, instead of the game's arrow
+--   Leaderboard         every player's kills and the team's records: highest
+--                       DPS, fastest, biggest hit, most shots per second
 --   Performance mode    once the train is in: no damage numbers, no new dead
 --                       bodies, effects on Low, far enemies animate slower
 --   Teammate hits       the teammate your shot lands on flashes in a colour
@@ -29,7 +31,7 @@
 --   Ctrl+F5             write what every part is doing to UE4SS.log
 -- Each part lives in its own file next to this one.
 
-local MOD_VERSION = "1.7.0"
+local MOD_VERSION = "1.8.0"
 
 local CONFIG = {
     REFRESH_MS = 16,         -- landing checks and the dial needle
@@ -41,6 +43,7 @@ local CONFIG = {
     -- options open mid-screen.
     MORE_PLAYERS_POSITION = { ax = 1, ay = 0.5, x = -36, y = -110 },
     SPEEDOMETER_POSITION = { ax = 1, ay = 0.5, x = -36, y = 130 },
+    LEADERBOARD_POSITION = { ax = 1, ay = 0, x = -36, y = 110 },
     OPTIONS_POSITION = { ax = 0.5, ay = 0.5, x = 0, y = 60 },
     ANNOUNCER_Y = 190,       -- from the top of the screen, centred
     DIAL_START = 2000,       -- top of the dial until you go faster
@@ -66,6 +69,7 @@ local clearzone = require("clearzone")
 local teamarrows = require("teamarrows")
 local maprockets = require("maprockets")
 local perfmode = require("perfmode")
+local scoreboard = require("scoreboard")
 local friendlyfire = require("friendlyfire")
 local spinsound = require("spinsound")
 local jetpack = require("jetpack")
@@ -85,6 +89,7 @@ local trainramp = require("trainramp")
 local OPTIONS = {
     { label = "Speedometer", hint = "your speed, as a dial and a number", panel = function() return speedometer.overlay end },
     { label = "More Players panel", hint = "lobby size and enemy scaling right now", panel = function() return moreplayers.overlay end },
+    { label = "Leaderboard", hint = "everyone's kills, and who has the team's best numbers", panel = function() return scoreboard.overlay end },
     { key = "trainramp", label = "More enemies after the train", hint = "host only: spawns 25% faster every step, up to 4x",
         dropdown = { key = "trainstep", label = "Faster every", choices = trainramp.STEP_CHOICES },
         changed = function(pc) trainramp.changed(pc) end },
@@ -94,6 +99,8 @@ local OPTIONS = {
         changed = function(pc) perfmode.changed(pc) end },
     { key = "perfanim", label = "Slower far animation", hint = "with it: enemies past 35 m animate 20 times a second",
         changed = function(pc) perfmode.changed(pc) end },
+    { key = "perfalways", label = "Performance mode always on", hint = "to try it: from the start of every map, train or not",
+        defaultOff = true, changed = function(pc) perfmode.changed(pc) end },
     { key = "autodash", label = "Auto dash", hint = "keep dash held to dash again on every landing" },
     { key = "autodashkeep", label = "Auto dash keeps speed", hint = "landing no longer slows the next dash: top speed",
         slider = "autodashcap", default = 50, format = function(pct) return autodash.capText(pct) end,
@@ -120,6 +127,13 @@ local OPTIONS = {
     { key = "spinsound", label = "Minigun spin sound", hint = "the barrel whine of every minigun: untick to mute",
         slider = "spinvol", off = "MUTED", changed = function(pc) spinsound.changed(pc) end },
 }
+
+-- Switches that start off (everything else starts on).
+local DEFAULT_OFF = {}
+for _, o in ipairs(OPTIONS) do
+    if o.defaultOff and o.key then DEFAULT_OFF[o.key] = true end
+end
+local function onByDefault(key) return not DEFAULT_OFF[key] end
 
 local OPT = { width = 400, pad = 16, top = 50, pitch = 44, slider = 28, swatchW = 30, swatchH = 18, swatchPitch = 37,
     dropLabel = 104, dropW = 170, dropH = 24, itemH = 26 }
@@ -215,7 +229,7 @@ end
 
 local function optionOn(o)
     if o.panel then return o.panel().cfg.shown end
-    return options:itemShown(o.key, true)
+    return options:itemShown(o.key, onByDefault(o.key))
 end
 
 local function buildOptions(p, ov)
@@ -258,14 +272,14 @@ local function buildOptions(p, ov)
             zone.toggle = function() o.panel():toggle() end
         elseif o.key == "announcer" then
             zone.toggle = function()
-                local on = not options:itemShown(o.key, true)
+                local on = not options:itemShown(o.key, onByDefault(o.key))
                 options.cfg.items[o.key] = on
                 options:_save()
                 if on then announcer.preview() end
             end
         elseif o.changed then
             zone.toggle = function()
-                options.cfg.items[o.key] = not options:itemShown(o.key, true)
+                options.cfg.items[o.key] = not options:itemShown(o.key, onByDefault(o.key))
                 options:_save()
                 pendingChange[o.key] = true
             end
@@ -355,8 +369,8 @@ end
 ---------------------------------------------------------------------------
 local ctx = {
     FFWUi = FFWUi, log = log, CONFIG = CONFIG, MOD_DIR = MOD_DIR,
-    -- A switch from the OPTIONS list; everything starts switched on.
-    option = function(key) return options:itemShown(key, true) end,
+    -- A switch from the OPTIONS list; everything starts switched on unless marked defaultOff.
+    option = function(key) return options:itemShown(key, onByDefault(key)) end,
     -- A slider or a colour pick from the OPTIONS list.
     value = function(key, default) return options:value(key, default) end,
     -- There is something to draw: in a game, or the dev preview.
@@ -387,6 +401,7 @@ clearzone.init(ctx)
 teamarrows.init(ctx)
 maprockets.init(ctx, teamarrows)
 perfmode.init(ctx, trainramp)
+scoreboard.init(ctx)
 friendlyfire.init(ctx)
 spinsound.init(ctx)
 jetpack.init(ctx)
@@ -420,6 +435,7 @@ options = FFWUi.overlay({
 ---------------------------------------------------------------------------
 local function destroyUi()
     moreplayers.destroy()
+    scoreboard.destroy()
     speedometer.destroy()
     announcer.destroy()
     options:destroy()
@@ -456,6 +472,7 @@ function slowTick(pc, t)
     jetpack.tick(pc, t, inGame)
     trainramp.tick(pc, t, inGame)
     perfmode.tick(pc, t, inGame)
+    scoreboard.tick(pc, t, inGame)
     -- An open dropdown closes with edit mode.
     if optionsUi and optionsUi.dropOpen and not options:editing() then optionsUi.dropOpen = nil end
     local ui = options:update(pc, ctx.active(pc))
@@ -484,6 +501,7 @@ local function tick()
         friendlyfire.reset()
         trainramp.reset()
         perfmode.reset()
+        scoreboard.reset()
     end
     autodash.tick(pc, t, FFWUi.inGame(pc))
     speedometer.tick(pc, t)
@@ -493,6 +511,7 @@ local function tick()
     teamarrows.fastTick(pc, t)
     trainramp.fastTick(pc, t)
     perfmode.fastTick(pc, t)
+    scoreboard.fastTick(pc, t)
     if options:editing() then -- the sliders follow the mouse on every frame
         local ui = options:update(pc, ctx.active(pc))
         if ui then pollSliders(ui, pc) end
@@ -513,7 +532,7 @@ local function dump()
         if o.dropdown then state = state .. ", " .. o.dropdown.label:lower() .. " " .. o.dropdown.choices[dropIndex(o)].name end
         log(string.format("  option %-20s %s", o.label, state))
     end
-    for _, part in ipairs({ moreplayers, speedometer, autodash, jetpack, muzzle, announcer, clearzone, teamarrows, maprockets, friendlyfire, spinsound, trainramp, perfmode }) do
+    for _, part in ipairs({ moreplayers, speedometer, autodash, jetpack, muzzle, announcer, clearzone, teamarrows, maprockets, friendlyfire, spinsound, trainramp, perfmode, scoreboard }) do
         local ok, err = pcall(part.dump)
         if not ok then log("  dump error: " .. tostring(err)) end
     end

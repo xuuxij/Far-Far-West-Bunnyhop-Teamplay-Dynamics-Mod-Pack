@@ -19,6 +19,8 @@
 --                   animate 20 times a second instead of every frame (their
 --                   skeleton's tick interval). Close ones are untouched. An
 --                   enemy that comes close is set back within about 2 s.
+-- "Performance mode always on" (off to start with) runs it from the start of
+-- every map, train or not, so it can be tried without waiting for the end.
 -- Nothing is sent anywhere: each player's copy does this for their own screen.
 
 local M = {}
@@ -124,7 +126,7 @@ local function start(pc)
     saved = {}
     holdPools(pc)
     lowerEffects(pc)
-    log("performance mode: on (the train is in)")
+    log("performance mode: on (" .. (ctx.option("perfalways") and "always on" or "the train is in") .. ")")
 end
 
 local function stop(pc)
@@ -202,8 +204,9 @@ end
 function M.tick(pc, t, inGame)
     if not inGame then return end
     local on = ctx.option("perfmode")
-    if on and not diag.arrived then diag.arrived = trainramp.trainArrived(pc) == true end
-    local want = on and diag.arrived
+    local always = ctx.option("perfalways")
+    if on and not always and not diag.arrived then diag.arrived = trainramp.trainArrived(pc) == true end
+    local want = on and (always or diag.arrived)
     if want and not active then
         local ok, err = pcall(start, pc)
         if not ok then diag.err = "start: " .. tostring(err) end
@@ -232,7 +235,8 @@ end
 
 -- A switch moved in OPTIONS (game thread): the next tick follows it.
 function M.changed(pc)
-    if not ctx.option("perfmode") and active then pcall(stop, pc) end
+    local want = ctx.option("perfmode") and (ctx.option("perfalways") or diag.arrived)
+    if not want and active then pcall(stop, pc) end
     if not ctx.option("perfanim") then unslowAll() end
 end
 
@@ -249,8 +253,8 @@ function M.reset()
 end
 
 function M.dump()
-    log(string.format("  performance mode: on=%s far animation=%s train in=%s active=%s times on=%d effects level set=%s saved=%s enemies=%d slowed=%d last error=%s",
-        tostring(ctx.option("perfmode")), tostring(ctx.option("perfanim")), tostring(diag.arrived), tostring(active), diag.starts,
+    log(string.format("  performance mode: on=%s always=%s far animation=%s train in=%s active=%s times on=%d effects level set=%s saved=%s enemies=%d slowed=%d last error=%s",
+        tostring(ctx.option("perfmode")), tostring(ctx.option("perfalways")), tostring(ctx.option("perfanim")), tostring(diag.arrived), tostring(active), diag.starts,
         tostring(diag.effects), tostring(saved.effects), #enemies, slowedCount, tostring(diag.err)))
 end
 

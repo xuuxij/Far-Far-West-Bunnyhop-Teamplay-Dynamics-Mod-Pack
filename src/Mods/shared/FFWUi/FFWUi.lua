@@ -17,7 +17,7 @@ M.VIS_COLLAPSED = 1
 M.LAYOUT_KEY = Key.F9
 M.MIN_SCALE, M.MAX_SCALE = 0.5, 2.0
 -- Every overlay in the pack, so overlapping panels can tell which one is on top.
-M.OVERLAY_IDS = { "DamageMeter", "StatsPanel", "MorePlayers", "Speedometer", "Options" }
+M.OVERLAY_IDS = { "DamageMeter", "StatsPanel", "MorePlayers", "Speedometer", "Leaderboard", "Options" }
 
 local FONTS = {
     title = "/Game/Materials/Fonts/Font_Title.Font_Title",
