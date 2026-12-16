@@ -11,6 +11,10 @@
 --   Teammate arrows     an arrow at the screen's edge points to a teammate
 --                       who is off screen and far away; a circle of dots
 --                       fills in with the distance, and far out it beats
+--   Map rockets         on the big map every player is that same rocket, in
+--                       their colour, instead of the game's arrow
+--   Performance mode    once the train is in: no damage numbers, no new dead
+--                       bodies, effects on Low, far enemies animate slower
 --   Teammate hits       the teammate your shot lands on flashes in a colour
 --                       you pick, your hit marker takes that colour and an
 --                       error sound plays
@@ -25,7 +29,7 @@
 --   Ctrl+F5             write what every part is doing to UE4SS.log
 -- Each part lives in its own file next to this one.
 
-local MOD_VERSION = "1.6.1"
+local MOD_VERSION = "1.7.0"
 
 local CONFIG = {
     REFRESH_MS = 16,         -- landing checks and the dial needle
@@ -60,6 +64,8 @@ local muzzle = require("muzzle")
 local announcer = require("announcer")
 local clearzone = require("clearzone")
 local teamarrows = require("teamarrows")
+local maprockets = require("maprockets")
+local perfmode = require("perfmode")
 local friendlyfire = require("friendlyfire")
 local spinsound = require("spinsound")
 local jetpack = require("jetpack")
@@ -84,6 +90,10 @@ local OPTIONS = {
         changed = function(pc) trainramp.changed(pc) end },
     { key = "trainbig", label = "Then big enemies only", hint = "2 min at 4x: small ones stop, 5 more steps to 12x",
         changed = function(pc) trainramp.changed(pc) end },
+    { key = "perfmode", label = "End-game performance mode", hint = "once the train is in: no damage numbers or bodies, low effects",
+        changed = function(pc) perfmode.changed(pc) end },
+    { key = "perfanim", label = "Slower far animation", hint = "with it: enemies past 35 m animate 20 times a second",
+        changed = function(pc) perfmode.changed(pc) end },
     { key = "autodash", label = "Auto dash", hint = "keep dash held to dash again on every landing" },
     { key = "autodashkeep", label = "Auto dash keeps speed", hint = "landing no longer slows the next dash: top speed",
         slider = "autodashcap", default = 50, format = function(pct) return autodash.capText(pct) end,
@@ -99,6 +109,7 @@ local OPTIONS = {
         changed = function(pc) teamarrows.changed(pc) end },
     { key = "tmall", label = "Rockets for every teammate", hint = "off: only the closest one past that distance", off = "CLOSEST" },
     { key = "tmdist", label = "Distance under rockets", hint = "how many metres away, under each rocket" },
+    { key = "maprockets", label = "Rockets on the map", hint = "players on the big map are rockets in their colour" },
     { key = "ffglow", label = "Teammate hit glow", hint = "a teammate you hit flashes in your colour" },
     { key = "ffmarker", label = "Teammate hit marker", hint = "your hit marker turns that colour too",
         changed = function(pc) friendlyfire.preview(pc, "marker") end },
@@ -207,9 +218,14 @@ local function optionOn(o)
     return options:itemShown(o.key, true)
 end
 
-local function buildOptions(p)
+local function buildOptions(p, ov)
     local u = { panel = p, checks = {}, states = {}, sliders = {}, seen = {}, swatches = {}, drops = {}, dropOpen = nil }
     local ys, h = optionRows()
+    -- Taller than the screen: shrink it to fit (it can still be resized in edit mode).
+    local _, vh = FFWUi.viewportSize()
+    if vh and ov and h * ov.cfg.scale > vh - 16 then
+        ov.cfg.scale = math.max(FFWUi.MIN_SCALE, math.floor((vh - 16) / h * 20) / 20)
+    end
     p:backdrop(OPT.width, h, 0.85, 0.5)
     FFWUi.setText(p:text(OPT.pad, 8, 28, C.gold), "OPTIONS")
     local zones = {}
@@ -369,6 +385,8 @@ muzzle.init(ctx)
 announcer.init(ctx)
 clearzone.init(ctx)
 teamarrows.init(ctx)
+maprockets.init(ctx, teamarrows)
+perfmode.init(ctx, trainramp)
 friendlyfire.init(ctx)
 spinsound.init(ctx)
 jetpack.init(ctx)
@@ -437,6 +455,7 @@ function slowTick(pc, t)
     spinsound.tick(pc, t)
     jetpack.tick(pc, t, inGame)
     trainramp.tick(pc, t, inGame)
+    perfmode.tick(pc, t, inGame)
     -- An open dropdown closes with edit mode.
     if optionsUi and optionsUi.dropOpen and not options:editing() then optionsUi.dropOpen = nil end
     local ui = options:update(pc, ctx.active(pc))
@@ -464,6 +483,7 @@ local function tick()
         teamarrows.reset()
         friendlyfire.reset()
         trainramp.reset()
+        perfmode.reset()
     end
     autodash.tick(pc, t, FFWUi.inGame(pc))
     speedometer.tick(pc, t)
@@ -472,6 +492,7 @@ local function tick()
     clearzone.fastTick(pc, t)
     teamarrows.fastTick(pc, t)
     trainramp.fastTick(pc, t)
+    perfmode.fastTick(pc, t)
     if options:editing() then -- the sliders follow the mouse on every frame
         local ui = options:update(pc, ctx.active(pc))
         if ui then pollSliders(ui, pc) end
@@ -492,7 +513,7 @@ local function dump()
         if o.dropdown then state = state .. ", " .. o.dropdown.label:lower() .. " " .. o.dropdown.choices[dropIndex(o)].name end
         log(string.format("  option %-20s %s", o.label, state))
     end
-    for _, part in ipairs({ moreplayers, speedometer, autodash, jetpack, muzzle, announcer, clearzone, teamarrows, friendlyfire, spinsound, trainramp }) do
+    for _, part in ipairs({ moreplayers, speedometer, autodash, jetpack, muzzle, announcer, clearzone, teamarrows, maprockets, friendlyfire, spinsound, trainramp, perfmode }) do
         local ok, err = pcall(part.dump)
         if not ok then log("  dump error: " .. tostring(err)) end
     end

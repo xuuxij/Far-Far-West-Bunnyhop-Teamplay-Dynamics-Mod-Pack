@@ -203,6 +203,16 @@ function M.newPanel(name, opts)
     }, Panel)
 end
 
+-- Draws into a canvas that lives in one of the game's own widgets (made in
+-- that widget's tree): it takes the same text/box/image/group calls as a panel.
+-- Nothing here owns the canvas; it goes when the game's widget goes.
+function M.wrapCanvas(tree, canvas, name)
+    serial = serial + 1
+    return setmetatable({
+        tree = tree, frame = canvas, widget = canvas, prefix = name .. serial .. "_", count = 0,
+    }, Panel)
+end
+
 function Panel:_name(kind)
     self.count = self.count + 1
     return self.prefix .. kind .. self.count

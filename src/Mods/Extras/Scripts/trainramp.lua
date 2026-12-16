@@ -182,6 +182,8 @@ end
 ---------------------------------------------------------------------------
 -- Host: speeding the waves up
 ---------------------------------------------------------------------------
+local heardThisMap = false -- a host's ramp step came in by chat on this map
+
 local function trainWaiting(pc)
     local trains = actorsOf(pc, TRAIN_CLASS)
     if #trains == 0 then
@@ -347,6 +349,7 @@ local function readChat(pc)
                 if num and tonumber(num) and (rest == "" or rest == BIG_SUFFIX) then
                     show(tonumber(num), rest == BIG_SUFFIX)
                     diag.heard = diag.heard + 1
+                    heardThisMap = true
                 end
             end
         end
@@ -378,6 +381,14 @@ function M.tick(pc, t, inGame)
     end
 end
 
+-- The extraction train has pulled in on this map: seen waiting here, or (on
+-- a teammate's copy, where the train's state may not be known) the host's
+-- ramp steps have come in by chat. Used by perfmode.lua.
+function M.trainArrived(pc)
+    if heardThisMap or ramp.arrivedAt then return true end
+    return try(trainWaiting, pc) == true
+end
+
 -- A switch or the step time changed in OPTIONS (game thread). A new step
 -- time counts from the last step, so the level never drops. Switching the
 -- big-enemies stage off brings the small enemies back at the 4x rate.
@@ -398,6 +409,7 @@ end
 function M.reset()
     ramp.arrivedAt, ramp.level, ramp.mult, ramp.big = nil, 0, 1, 0
     timers, chat.count, showing = {}, nil, nil
+    heardThisMap = false
 end
 
 function M.destroy()

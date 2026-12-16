@@ -5,8 +5,11 @@
 --   Ctrl+F6  write every raw value to UE4SS.log (for tuning the panel)
 -- Base values come from class defaults; current values come from the live
 -- objects or the game's own stat getters (F_GetAttackSpeed, F_GetJumpHeight, ...).
+-- The Joker list's title counts them: every copy (total) and every kind (unique).
+-- On the screen where you pick a Joker, each card says how many you already
+-- have (pickcount.lua).
 
-local MOD_VERSION = "1.3.0"
+local MOD_VERSION = "1.4.0"
 
 local CONFIG = {
     TOGGLE_KEY = Key.F6,
@@ -47,6 +50,7 @@ local ITEM = {
 }
 
 local FFWUi = require("FFWUi")
+local pickcount = require("pickcount")
 local log = FFWUi.logger("StatsPanel")
 local C = FFWUi.COLORS
 
@@ -176,16 +180,24 @@ local function jokerRow(key, pc)
     return nil
 end
 
+-- Every Joker you have right now, id -> copies: picked up this run, on your
+-- character, and in the loadout of the weapon in your hands.
+local function ownedJokers(gi, ps, itemName, diag)
+    local owned = {}
+    countNames(try(function() return gi.runtimerJokers end), owned)
+    countNames(try(function() return ps.itemHeroJokers end), owned)
+    if itemName then weaponJokers(gi, itemName, owned, diag or {}) end
+    return owned
+end
+
 local function readJokers(pc, pawn, ps, item)
     local gi = try(function() return ps.GameInstance end)
     if not valid(gi) then return jokerCache end
     local lib = StaticFindObject(LIB_PATH)
     local itemName = item and try(function() return item.ItemName end)
 
-    local owned, diag = {}, {}
-    countNames(try(function() return gi.runtimerJokers end), owned)
-    countNames(try(function() return ps.itemHeroJokers end), owned)
-    if itemName then weaponJokers(gi, itemName, owned, diag) end
+    local diag = {}
+    local owned = ownedJokers(gi, ps, itemName, diag)
     diag[#diag + 1] = "library " .. (valid(lib) and "found" or "MISSING")
 
     local list, heal, shield = {}, 0, 0
@@ -258,8 +270,16 @@ local RELOAD_CARDS = { jokerUpgradeReloadSpeed = true, jokerFastHands = true }
 local AMMO_CARDS = { jokerUpgradeTotalAmmoBag = true, jokerUpgradeTotalAmmoBagB = true, jokerUpgradeTotalAmmoBagC = true, jokerSpareBullets = true }
 -- BP_Player.F_UpdateSpeed: walk speed per unit of the card's value.
 local SPEED_CARDS = { jokerUpgradeHeroSpeed = 550, jokerSpeedyGunzales = 1, jokerDisgrace = 165 }
--- FL_Items.F_ApplyImpactDamages: damage x (1 + value x this).
-local DAMAGE_CARDS = { jokerUpgradeDamage = 1, jokerHeavyWeapon = 0.1 }
+-- FL_Items.F_ApplyImpactDamages: damage x (1 + value x this), on every hit
+-- (checked on CL 4994). Each card is its own factor, so they multiply. Cards
+-- that only count sometimes (crits, weakspots, aiming, low HP, shield, in the
+-- air, speed, first shots, coin flips) are left out of the Damage row.
+local DAMAGE_CARDS = {
+    jokerUpgradeDamage = 1, jokerCrackShot = 1, jokerHeavyWeapon = 0.1, jokerConsumer = 1,
+    jokerGlassCannon = 0.4, jokerChonky = 0.2, jokerGiant = 0.3,
+    jokerKnuckleDown = 1, -- melee weapons only
+}
+local MELEE_ONLY = { jokerKnuckleDown = true }
 
 local function round(x)
     return math.floor(x + 0.5)
@@ -307,7 +327,9 @@ local function cardEffect(j, b)
         return { signed(round(b.total * v)), "ammo" }
     end
     if SPEED_CARDS[j.id] then return { signed(v * SPEED_CARDS[j.id]), "speed" } end
-    if DAMAGE_CARDS[j.id] then return { string.format("x%.2f", 1 + v * DAMAGE_CARDS[j.id]), "damage" } end
+    if DAMAGE_CARDS[j.id] then
+        return { string.format("x%.2f", 1 + v * DAMAGE_CARDS[j.id]), MELEE_ONLY[j.id] and "melee" or "damage" }
+    end
     if j.id == "jokerUpgradeHeal" then return { signed(v), "HP" } end
     if j.flat then return { signed(v), "" } end
     if v > 0 and v < 1 then return { string.format("+%g%%", v * 100), "" } end
@@ -380,6 +402,14 @@ local function collect(pc, forceJokers)
         build.applies = try(function() return item.canBeAffectedByPlayerFireRate end) ~= false
         build.aiming = try(function() return item.isAiming end) == true
         row("Attack speed x", 1.0, build.attack)
+        -- Damage per hit from the always-on cards, as a share of the weapon's own.
+        local melee = try(function() return item:ActorHasTag(FName("meleeWeapon")) end) == true
+        local mult = 1
+        for _, j in ipairs(jokerCache.list) do
+            local f = DAMAGE_CARDS[j.id]
+            if f and j.value and (melee or not MELEE_ONLY[j.id]) then mult = mult * (1 + j.value * f) end
+        end
+        row("Damage %", 100, math.floor(mult * 1000 + 0.5) / 10)
         -- The Minigun's getter returns the seconds until its next shot, spin x (fireRate / attack
         -- speed) x 0.75. The spin (minigunFirerate) falls as the barrels speed up, so that number
         -- goes down while the gun gets faster: show shots per second instead. BASE is the same
@@ -416,7 +446,9 @@ local function collect(pc, forceJokers)
         row("XP multiplier", try(function() return itemCdo.xpMultiplier end), try(function() return item.xpMultiplier end), "pct", true)
     end
 
-    header("JOKERS  (" .. #jokerCache.list .. ")", "JOKERS")
+    local total = 0
+    for _, j in ipairs(jokerCache.list) do total = total + math.max(j.count, 1) end
+    header(string.format("JOKERS  %d total, %d unique", total, #jokerCache.list), "JOKERS")
     for _, j in ipairs(jokerCache.list) do
         j.effect = try(cardEffect, j, build)
         rows[#rows + 1] = { joker = j }
@@ -609,9 +641,10 @@ local function sampleRows()
         stat("Recoil", 1, 0.8, "pct", true),
         { header = "WEAPON  Minigun", key = "section:WEAPON" },
         stat("Attack speed x", 1, 1.1, "pct"),
+        stat("Damage %", 100, 147.5, "pct"),
         stat("Shots per second", 13.3, 16.3, "pct"),
         stat("Max ammo", 300, 585, "diff"),
-        { header = "JOKERS  (2)", key = "section:JOKERS" },
+        { header = "JOKERS  3 total, 2 unique", key = "section:JOKERS" },
         { joker = { name = "Quick Hands", count = 2, effect = { "-15%", "reload" } } },
         { joker = { name = "Extra Lead", count = 1, effect = { "+285", "ammo" } } },
     }
@@ -658,6 +691,7 @@ local function dump()
             log(string.format("  %-20s base=%s now=%s", r.label, tostring(r.base), tostring(r.now)))
         end
     end
+    pcall(pickcount.dump, log)
     log(string.format("  heal bonus from jokers=%s shield bonus=%s", tostring(jokerCache.healBonus), tostring(jokerCache.shieldBonus)))
     for _, d in ipairs(jokerCache.diag or {}) do log("  joker source: " .. d) end
     local ps = try(function() return pc.PlayerState end)
@@ -689,6 +723,19 @@ RegisterKeyBind(CONFIG.TOGGLE_KEY, { ModifierKey.CONTROL }, function()
         if not ok then log("dump failed: " .. tostring(err)) end
     end)
 end)
+
+-- The Joker pick screen: how many of each offered card you already have.
+pickcount.init({
+    log = log, FFWUi = FFWUi,
+    owned = function(pc)
+        local ps = try(function() return pc.PlayerState end)
+        local gi = valid(ps) and try(function() return ps.GameInstance end)
+        if not valid(gi) then return nil end
+        local item = try(function() return pc.Pawn.AC_PlayerItems.equipedItem end)
+        local itemName = valid(item) and try(function() return item.ItemName end) or nil
+        return ownedJokers(gi, ps, itemName)
+    end,
+})
 
 log("v" .. MOD_VERSION .. " loaded")
 

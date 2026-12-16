@@ -177,21 +177,13 @@ local function paletteOf(color)
     return pal
 end
 
--- One teammate: the circle of dots, the rocket and the distance.
-local function newSlot(p)
-    local g = p:group(0, 0, BOX, BOX)
-    local s = { group = g, dots = {}, lit = -1, tinted = {} }
-    local mid = BOX / 2
-    for i = 1, DOTS do
-        local a = math.rad(-90 + (i - 1) * 360 / DOTS) -- from the top, clockwise
-        local x, y = mid + RING_R * math.cos(a) - DOT / 2, mid + RING_R * math.sin(a) - DOT / 2
-        g:image(x - 1, y - 1, DOT + 2, DOT + 2, SHADOW, DOT_TEX) -- stays: the faint track shows how full the circle is
-        s.dots[i] = g:image(x, y, DOT, DOT, WHITE, DOT_TEX)
-    end
-    local r = g:group(mid - ROCKET_W / 2, mid - ROCKET_H / 2, ROCKET_W, ROCKET_H)
-    s.arrow = r
-    local function part(target, role, kind, x, y, w, h, ox, oy)
-        local img = target:image((ox or ROCKET_W / 2) + x - w / 2, (oy or ROCKET_H / 2) + y - h / 2, w, h,
+-- The rocket alone, pointing right, its top-left at (x, y) of `target` (a
+-- panel or group): { group, flame, tinted }. The map uses it too (maprockets.lua).
+function M.buildRocket(target, x, y)
+    local r = target:group(x, y, ROCKET_W, ROCKET_H)
+    local s = { group = r, tinted = {} }
+    local function part(into, role, kind, px, py, w, h, ox, oy)
+        local img = into:image((ox or ROCKET_W / 2) + px - w / 2, (oy or ROCKET_H / 2) + py - h / 2, w, h,
             type(role) == "table" and role or WHITE, kind == "disc" and DOT_TEX or nil)
         if type(role) == "string" then s.tinted[#s.tinted + 1] = { img = img, role = role } end
         return img
@@ -208,6 +200,30 @@ local function newSlot(p)
     part(r, "main", "disc", HULL[2][2], HULL[2][3], HULL[2][4], HULL[2][5])
     part(r, "main", "disc", HULL[4][2], HULL[4][3], HULL[4][4], HULL[4][5])
     for _, d in ipairs(DETAIL) do part(r, d[1], d[2], d[3], d[4], d[5], d[6]) end
+    return s
+end
+
+M.ROCKET_W, M.ROCKET_H = ROCKET_W, ROCKET_H
+
+-- Paints a rocket from M.buildRocket in a player's colour.
+function M.tintRocket(rk, color)
+    local pal = paletteOf(color)
+    for _, p in ipairs(rk.tinted) do FFWUi.setBoxColor(p.img, pal[p.role]) end
+end
+
+-- One teammate: the circle of dots, the rocket and the distance.
+local function newSlot(p)
+    local g = p:group(0, 0, BOX, BOX)
+    local s = { group = g, dots = {}, lit = -1 }
+    local mid = BOX / 2
+    for i = 1, DOTS do
+        local a = math.rad(-90 + (i - 1) * 360 / DOTS) -- from the top, clockwise
+        local x, y = mid + RING_R * math.cos(a) - DOT / 2, mid + RING_R * math.sin(a) - DOT / 2
+        g:image(x - 1, y - 1, DOT + 2, DOT + 2, SHADOW, DOT_TEX) -- stays: the faint track shows how full the circle is
+        s.dots[i] = g:image(x, y, DOT, DOT, WHITE, DOT_TEX)
+    end
+    local rk = M.buildRocket(g, mid - ROCKET_W / 2, mid - ROCKET_H / 2)
+    s.arrow, s.flame, s.rocket = rk.group, rk.flame, rk
     s.text = g:text(0, mid + RING_R + DOT / 2 + 1, TEXT_SIZE, C.text, { width = BOX, justify = 1, height = TEXT_SIZE + 6 })
     FFWUi.setShown(g, false)
     s.shown = false
@@ -264,7 +280,7 @@ local function drawSlot(s, x, y, angle, m, color, t)
     end
     local pal = paletteOf(color)
     for _, d in ipairs(s.dots) do FFWUi.setBoxColor(d, pal.main) end
-    for _, p in ipairs(s.tinted) do FFWUi.setBoxColor(p.img, pal[p.role]) end
+    M.tintRocket(s.rocket, color)
     -- The flame flickers: two quick wobbles, rounded so the widget is only touched when it shows.
     local f = 0.75 + 0.45 * (0.5 + 0.5 * math.sin(t * 31)) * (0.5 + 0.5 * math.sin(t * 17.3 + 1))
     f = math.floor(f * 20 + 0.5) / 20
