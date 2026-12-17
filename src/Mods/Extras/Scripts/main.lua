@@ -22,7 +22,8 @@
 --                       error sound plays
 --   Minigun spin sound  a volume slider and a mute box for the barrel whine
 --   Hat spam            with the emote wheel open (T), every click of the
---                       mouse wheel throws a hat at once, as fast as you spin
+--                       mouse wheel is a real battlecry at once, as fast as
+--                       you spin, seen by the whole lobby
 --   Train ramp          (host) once the extraction train waits for the team,
 --                       enemies spawn 25% faster every step (30 s to 3 min,
 --                       picked from a dropdown), up to 4x; each step shows on
@@ -33,7 +34,7 @@
 --   Ctrl+F5             write what every part is doing to UE4SS.log
 -- Each part lives in its own file next to this one.
 
-local MOD_VERSION = "1.9.0"
+local MOD_VERSION = "1.10.0"
 
 local CONFIG = {
     REFRESH_MS = 16,         -- landing checks and the dial needle
@@ -127,7 +128,7 @@ local OPTIONS = {
         changed = function(pc) friendlyfire.preview(pc, "sound") end },
     { key = "ffcolor", label = "Teammate hit colour", hint = "for the glow and the hit marker: click one",
         swatches = friendlyfire.COLORS, changed = function(pc) friendlyfire.preview(pc, "marker") end },
-    { key = "hatspam", label = "Hat spam on the emote wheel", hint = "wheel open (T): every mouse-wheel click throws a hat" },
+    { key = "hatspam", label = "Hat spam on the emote wheel", hint = "wheel open (T): every mouse-wheel click is a battlecry" },
     { key = "spinsound", label = "Minigun spin sound", hint = "the barrel whine of every minigun: untick to mute",
         slider = "spinvol", off = "MUTED", changed = function(pc) spinsound.changed(pc) end },
 }

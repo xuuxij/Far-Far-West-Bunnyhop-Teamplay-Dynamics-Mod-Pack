@@ -62,9 +62,9 @@ WHAT'S IN IT
     of every minigun you hear, yours and your team's. Only changes your own
     sound; the gunfire itself stays as it is.
   - Hat spam: open the emote wheel (T) and spin the mouse wheel. Every
-    click throws a hat straight away, as fast as you spin, with no throw
-    animation and no wait. Only your own game shows these extra hats; your
-    teammates still see your normal throws.
+    click is a real battlecry: your pick flies straight away, as fast as
+    you spin, with no wait, and everyone in the lobby sees every throw
+    (they need this version too). Your weapon comes back when you stop.
   - F9 = edit mode: frees the mouse so you can
       * switch the speedometer, the More Players panel, auto dash (and
         its kept speed), the jetpack's kept speed, muzzle flash, kill
