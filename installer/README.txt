@@ -61,6 +61,10 @@ WHAT'S IN IT
   - Minigun spin sound: a volume slider and a mute box for the barrel whine
     of every minigun you hear, yours and your team's. Only changes your own
     sound; the gunfire itself stays as it is.
+  - Hat spam: open the emote wheel (T) and spin the mouse wheel. Every
+    click throws a hat straight away, as fast as you spin, with no throw
+    animation and no wait. Only your own game shows these extra hats; your
+    teammates still see your normal throws.
   - F9 = edit mode: frees the mouse so you can
       * switch the speedometer, the More Players panel, auto dash (and
         its kept speed), the jetpack's kept speed, muzzle flash, kill

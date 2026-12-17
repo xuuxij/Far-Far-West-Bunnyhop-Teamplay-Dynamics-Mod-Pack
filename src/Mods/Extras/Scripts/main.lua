@@ -21,6 +21,8 @@
 --                       you pick, your hit marker takes that colour and an
 --                       error sound plays
 --   Minigun spin sound  a volume slider and a mute box for the barrel whine
+--   Hat spam            with the emote wheel open (T), every click of the
+--                       mouse wheel throws a hat at once, as fast as you spin
 --   Train ramp          (host) once the extraction train waits for the team,
 --                       enemies spawn 25% faster every step (30 s to 3 min,
 --                       picked from a dropdown), up to 4x; each step shows on
@@ -31,7 +33,7 @@
 --   Ctrl+F5             write what every part is doing to UE4SS.log
 -- Each part lives in its own file next to this one.
 
-local MOD_VERSION = "1.8.0"
+local MOD_VERSION = "1.9.0"
 
 local CONFIG = {
     REFRESH_MS = 16,         -- landing checks and the dial needle
@@ -74,6 +76,7 @@ local friendlyfire = require("friendlyfire")
 local spinsound = require("spinsound")
 local jetpack = require("jetpack")
 local trainramp = require("trainramp")
+local hatspam = require("hatspam")
 
 ---------------------------------------------------------------------------
 -- Options (edit mode only)
@@ -124,6 +127,7 @@ local OPTIONS = {
         changed = function(pc) friendlyfire.preview(pc, "sound") end },
     { key = "ffcolor", label = "Teammate hit colour", hint = "for the glow and the hit marker: click one",
         swatches = friendlyfire.COLORS, changed = function(pc) friendlyfire.preview(pc, "marker") end },
+    { key = "hatspam", label = "Hat spam on the emote wheel", hint = "wheel open (T): every mouse-wheel click throws a hat" },
     { key = "spinsound", label = "Minigun spin sound", hint = "the barrel whine of every minigun: untick to mute",
         slider = "spinvol", off = "MUTED", changed = function(pc) spinsound.changed(pc) end },
 }
@@ -406,6 +410,7 @@ friendlyfire.init(ctx)
 spinsound.init(ctx)
 jetpack.init(ctx)
 trainramp.init(ctx)
+hatspam.init(ctx)
 
 local slowTick -- forward: edit-mode clicks redraw straight away
 
@@ -471,6 +476,7 @@ function slowTick(pc, t)
     spinsound.tick(pc, t)
     jetpack.tick(pc, t, inGame)
     trainramp.tick(pc, t, inGame)
+    hatspam.tick(pc, t, inGame)
     perfmode.tick(pc, t, inGame)
     scoreboard.tick(pc, t, inGame)
     -- An open dropdown closes with edit mode.
@@ -502,6 +508,7 @@ local function tick()
         trainramp.reset()
         perfmode.reset()
         scoreboard.reset()
+        hatspam.reset()
     end
     autodash.tick(pc, t, FFWUi.inGame(pc))
     speedometer.tick(pc, t)
@@ -512,6 +519,7 @@ local function tick()
     trainramp.fastTick(pc, t)
     perfmode.fastTick(pc, t)
     scoreboard.fastTick(pc, t)
+    hatspam.fastTick(pc, t)
     if options:editing() then -- the sliders follow the mouse on every frame
         local ui = options:update(pc, ctx.active(pc))
         if ui then pollSliders(ui, pc) end
@@ -532,7 +540,7 @@ local function dump()
         if o.dropdown then state = state .. ", " .. o.dropdown.label:lower() .. " " .. o.dropdown.choices[dropIndex(o)].name end
         log(string.format("  option %-20s %s", o.label, state))
     end
-    for _, part in ipairs({ moreplayers, speedometer, autodash, jetpack, muzzle, announcer, clearzone, teamarrows, maprockets, friendlyfire, spinsound, trainramp, perfmode, scoreboard }) do
+    for _, part in ipairs({ moreplayers, speedometer, autodash, jetpack, muzzle, announcer, clearzone, teamarrows, maprockets, friendlyfire, spinsound, trainramp, perfmode, scoreboard, hatspam }) do
         local ok, err = pcall(part.dump)
         if not ok then log("  dump error: " .. tostring(err)) end
     end
